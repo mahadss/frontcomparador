@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparação de Produtos</title>
+    <link rel="stylesheet" href="comparacao.css">
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="logo">e<span>commerce</span></div>
+    <div class="search-bar">
+      <input type="text" placeholder="Pesquisar produtos...">
+      <button>🔍</button>
+    </div>
+    <button class="hamburger" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <div class="side-menu" id="sideMenu">
+  <button class="fechar-menu" onclick="toggleMenu()">✕</button>
+  <h2>Histórico de Comparações</h2>
+  <div id="listaHistorico"><p>Carregando...</p></div>
+</div>
+
+  <div class="wrapper-comparacao">
+    <table class="tabela-comparacao" id="tabelaComparacao"></table>
+  </div>
+
+  <script>
+async function carregarComparacao() {
+    const historicoId = localStorage.getItem("comparacaoHistoricoId");
+    let url;
+
+    if (historicoId) {
+        url = `https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico/${historicoId}/produtos`;
+        localStorage.removeItem("comparacaoHistoricoId");
+    } else {
+        const respostaHistorico = await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico");
+        const historico = await respostaHistorico.json();
+        if (historico.length === 0) {
+            document.getElementById("tabelaComparacao").innerHTML = "<tr><td>Nenhuma comparação encontrada.</td></tr>";
+            return;
+        }
+        const ultimo = historico[historico.length - 1];
+        url = `https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico/${ultimo.id}/produtos`;
+    }
+
+    const resposta = await fetch(url);
+    const produtos = await resposta.json();
+    const tabela = document.getElementById("tabelaComparacao");
+
+    let html = "<tr><th>Característica</th>";
+    produtos.forEach(p => {
+        html += `<th>
+          <img src="${p.imagem}" alt="${p.nome}" onerror="this.src='https://placehold.co/100x100?text=Sem+Imagem'">
+          <br>${p.nome}
+        </th>`;
+    });
+    html += "</tr>";
+
+    const linhas = [
+        { label: "Categoria",      valor: p => p.categoria },
+        { label: "Marca",          valor: p => p.marca },
+        { label: "Tela",           valor: p => p.tela },
+        { label: "Armazenamento",  valor: p => p.armazenamento },
+        { label: "Bateria",        valor: p => p.bateria },
+        { label: "Avaliação",      valor: p => p.avaliacao + " ⭐" },
+        { label: "Preço",          valor: p => "R$ " + p.preco.toFixed(2) },
+        { label: "Em Estoque",     valor: p => p.estoque ? "✅ Sim" : "❌ Não" }
+    ];
+
+    linhas.forEach(linha => {
+        html += `<tr><td class="label">${linha.label}</td>`;
+        produtos.forEach(p => { html += `<td>${linha.valor(p)}</td>`; });
+        html += "</tr>";
+    });
+
+    tabela.innerHTML = html;
+}
+
+carregarComparacao();
+
+async function toggleMenu() {
+  const menu = document.getElementById("sideMenu");
+  menu.classList.toggle("aberto");
+
+  if (menu.classList.contains("aberto")) {
+    const resposta = await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico");
+    const historico = await resposta.json();
+    const lista = document.getElementById("listaHistorico");
+
+    if (historico.length === 0) {
+      lista.innerHTML = "<p>Nenhuma comparação salva.</p>";
+      return;
+    }
+
+    lista.innerHTML = "";
+
+    for (const h of historico) {
+      const respostaProdutos = await fetch(`https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico/${h.id}/produtos`);
+      const produtos = await respostaProdutos.json();
+      const nomes = produtos.map(p => p.nome).join(", ");
+
+      lista.innerHTML += `
+        <div style="background:#f0f2f5; border-radius:8px; padding:12px; margin-bottom:10px;">
+          <div style="font-size:12px; color:#888;">📅 ${new Date(h.dataHora).toLocaleString('pt-BR')}</div>
+          <div style="font-size:13px; color:#1a1a2e; margin-top:4px;">${nomes}</div>
+          <button onclick="verComparacao(${h.id})" style="margin-top:8px; width:100%; padding:8px; background:#4361ee; color:white; border:none; border-radius:6px; cursor:pointer; font-size:13px;">Ver Comparação</button>
+        </div>
+      `;
+    }
+  }
+}
+
+function verComparacao(id) {
+  localStorage.setItem("comparacaoHistoricoId", id);
+  location.reload();
+}
+
+  </script>
+
+</body>
+</html>

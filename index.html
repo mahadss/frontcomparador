@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Ecommerce - Comparador</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="logo">e<span>commerce</span></div>
+    <div class="search-bar">
+      <input type="text" id="campoBusca" placeholder="Pesquisar produtos...">
+      <button onclick="buscar()">🔍</button>
+    </div>
+    <button class="hamburger" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <!-- MENU LATERAL HISTÓRICO -->
+ <div class="side-menu" id="sideMenu">
+  <button class="fechar-menu" onclick="toggleMenu()">✕</button>
+  <h2>Histórico de Comparações</h2>
+  <div id="listaHistorico"><p>Carregando...</p></div>
+</div>
+
+  <!-- LAYOUT PRINCIPAL -->
+  <div class="pagina">
+
+    <!-- FILTROS -->
+    <div class="filtros">
+      <h3>Filtros</h3>
+
+      <div>
+        <label>Categoria</label>
+        <select id="categoria">
+          <option value="">Todas</option>
+          <option value="Informática">Informática</option>
+         <option value="Smartphone">Smartphone</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Preço mínimo</label>
+        <input type="number" id="precoMin" placeholder="R$ 0">
+      </div>
+
+      <div>
+        <label>Preço máximo</label>
+        <input type="number" id="precoMax" placeholder="R$ 9999">
+      </div>
+
+      <div>
+  <label>Marca</label>
+<select id="marca">
+  <option value="">Todas</option>
+  <option value="Samsung">Samsung</option>
+  <option value="Apple">Apple</option>
+  <option value="Motorola">Motorola</option>
+  <option value="Xiaomi">Xiaomi</option>
+</select>
+</div>
+
+<div>
+  <label>Avaliação mínima</label>
+  <select id="avaliacaoMin">
+    <option value="">Todas</option>
+    <option value="3">3+ ⭐</option>
+    <option value="4">4+ ⭐</option>
+    <option value="4.5">4.5+ ⭐</option>
+  </select>
+</div>
+
+      <div>
+        <label>Ordenar por</label>
+        <select id="ordenarPor">
+          <option value="">Relevância</option>
+          <option value="menorPreco">Menor preço</option>
+          <option value="maiorPreco">Maior preço</option>
+          <option value="nome">Nome A-Z</option>
+        </select>
+      </div>
+
+      <button class="btn-filtrar" onclick="buscar()">Filtrar</button>
+      <button class="btn-limpar" onclick="limpar()">Limpar</button>
+    </div>
+
+    <!-- PRODUTOS -->
+    <div class="conteudo">
+      <div class="grid" id="listaProdutos"></div>
+    </div>
+
+  </div>
+
+  <!-- ÁREA DE COMPARAÇÃO -->
+<div class="area-comparacao" id="areaComparacao">
+  <h3>Produtos Selecionados para Comparação</h3>
+  <div class="grid-comparacao" id="gridComparacao"></div>
+  <button class="btn-comparar" id="btnComparar" style="display:none" onclick="compararProdutos()">Comparar Produtos</button>
+</div>
+
+  <script>
+async function toggleMenu() {
+  const menu = document.getElementById("sideMenu");
+  menu.classList.toggle("aberto");
+  if (menu.classList.contains("aberto")) {
+    const resposta = await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico");
+    const historico = await resposta.json();
+    const lista = document.getElementById("listaHistorico");
+    if (historico.length === 0) {
+      lista.innerHTML = "<p>Nenhuma comparação salva.</p>";
+      return;
+    }
+    lista.innerHTML = "";
+    for (const h of historico) {
+      const respostaProdutos = await fetch(`https://comparador-produtos-production.up.railway.app/sistema/comparacoes/historico/${h.id}/produtos`);
+      const produtos = await respostaProdutos.json();
+      const nomes = produtos.map(p => p.nome).join(", ");
+      lista.innerHTML += `
+        <div style="background:#f0f2f5; border-radius:8px; padding:12px; margin-bottom:10px;">
+          <div style="font-size:12px; color:#888;">📅 ${new Date(h.dataHora).toLocaleString('pt-BR')}</div>
+          <div style="font-size:13px; color:#1a1a2e; margin-top:4px;">${nomes}</div>
+          <button onclick="verComparacao(${h.id})" style="margin-top:8px; width:100%; padding:8px; background:#4361ee; color:white; border:none; border-radius:6px; cursor:pointer; font-size:13px;">Ver Comparação</button>
+        </div>
+      `;
+    }
+  }
+}
+
+async function compararProdutos() {
+    await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes/salvar", { method: "POST" });
+    await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes/limpar", { method: "DELETE" });
+    window.location.href = "comparacao.html";
+}
+
+async function buscar() {
+  const nome = document.getElementById("campoBusca").value;
+  if (nome && nome.trim().length < 2) {
+    alert("Digite pelo menos 2 caracteres para buscar!");
+    return;
+  }
+  const categoria = document.getElementById("categoria").value;
+  const precoMin = document.getElementById("precoMin").value;
+  const precoMax = document.getElementById("precoMax").value;
+  const ordenarPor = document.getElementById("ordenarPor").value;
+  const marca = document.getElementById("marca").value;
+  const avaliacaoMin = document.getElementById("avaliacaoMin").value;
+  let url = `https://comparador-produtos-production.up.railway.app/sistema/produtos?nome=${nome}`;
+  if (categoria) url += `&categoria=${categoria}`;
+  if (marca) url += `&marca=${marca}`;
+  if (avaliacaoMin) url += `&avaliacaoMin=${avaliacaoMin}`;
+  if (precoMin) url += `&precoMin=${precoMin}`;
+  if (precoMax) url += `&precoMax=${precoMax}`;
+  if (ordenarPor) url += `&ordenarPor=${ordenarPor}`;
+  const resposta = await fetch(url);
+  const produtos = await resposta.json();
+  const lista = document.getElementById("listaProdutos");
+  lista.innerHTML = "";
+  if (produtos.length === 0) {
+    if (nome) {
+      lista.innerHTML = `<p class="vazio">Nenhum produto encontrado para "<strong>${nome}</strong>". Verifique o nome digitado.</p>`;
+    } else {
+      lista.innerHTML = `<p class="vazio">Nenhum produto encontrado.</p>`;
+    }
+    return;
+  }
+  produtos.forEach(p => {
+    lista.innerHTML += `
+      <div class="produto">
+        <img src="${p.imagem}" alt="${p.nome}" onerror="this.src='https://placehold.co/200x180?text=Sem+Imagem'">
+        <div class="nome">${p.nome}</div>
+        <div class="categoria">${p.categoria}</div>
+        <div class="info">Marca: ${p.marca}</div>
+        <div class="preco">R$ ${p.preco.toFixed(2)}</div>
+        <div class="info">Avaliação: ${p.avaliacao} ⭐</div>
+        <button onclick="incluir(${JSON.stringify(p).replace(/"/g, '&quot;')})">Incluir</button>
+      </div>
+    `;
+  });
+}
+
+function limpar() {
+  document.getElementById("campoBusca").value = "";
+  document.getElementById("categoria").value = "";
+  document.getElementById("precoMin").value = "";
+  document.getElementById("precoMax").value = "";
+  document.getElementById("ordenarPor").value = "";
+  document.getElementById("listaProdutos").innerHTML = "";
+}
+
+async function incluir(produto) {
+  const resposta = await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(produto)
+  });
+  const mensagem = await resposta.text();
+  alert(mensagem);
+  atualizarComparacao();
+}
+
+async function atualizarComparacao() {
+  const resposta = await fetch("https://comparador-produtos-production.up.railway.app/sistema/comparacoes");
+  const produtos = await resposta.json();
+  const grid = document.getElementById("gridComparacao");
+  grid.innerHTML = "";
+  if (produtos.length >= 2) {
+    document.getElementById("btnComparar").style.display = "block";
+  } else {
+    document.getElementById("btnComparar").style.display = "none";
+  }
+  produtos.forEach(p => {
+    grid.innerHTML += `
+      <div class="card-comparacao">
+        <div class="nome">${p.nome}</div>
+        <div class="preco">R$ ${p.preco.toFixed(2)}</div>
+        <button onclick="excluir(${p.id})">Excluir</button>
+      </div>
+    `;
+  });
+}
+
+async function excluir(id) {
+  await fetch(`https://comparador-produtos-production.up.railway.app/sistema/comparacoes/${id}`, { method: "DELETE" });
+  atualizarComparacao();
+}
+
+function verComparacao(id) {
+  localStorage.setItem("comparacaoHistoricoId", id);
+  window.location.href = "comparacao.html";
+}
+
+const params = new URLSearchParams(window.location.search);
+const buscaInicial = params.get("busca");
+if (buscaInicial) {
+  document.getElementById("campoBusca").value = buscaInicial;
+}
+buscar();
+
+  </script>
+
+</body>
+</html>
